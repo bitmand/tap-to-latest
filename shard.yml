@@ -1,5 +1,5 @@
 name: tap-to-latest
-version: 0.1.2
+version: 0.2.0
 description: |
   Generates a Homebrew formula from the latest GitHub release of a repo,
   verifying every asset against the release's SHA256 checksums file.

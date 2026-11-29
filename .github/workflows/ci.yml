@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Alpine image for the statically linked Linux release builds. The test jobs run in
+  # the Debian-based crystallang/crystal:latest container (job `container:` keys cannot
+  # read the env context, so that image is spelled out in each job).
+  CRYSTAL_STATIC_IMAGE: crystallang/crystal:latest-alpine
+
+jobs:
+  spec:
+    name: crystal spec
+    runs-on: ubuntu-latest
+    container: crystallang/crystal:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shards install --skip-postinstall --skip-executables
+      - run: crystal spec
+
+  format:
+    name: crystal tool format --check
+    runs-on: ubuntu-latest
+    container: crystallang/crystal:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: crystal tool format --check
+
+  build:
+    name: shards build
+    runs-on: ubuntu-latest
+    container: crystallang/crystal:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shards install --skip-postinstall --skip-executables
+      - run: shards build
+
+  # Releases only from the default branch, and only when shard.yml changed in the push.
+  gate:
+    name: release gate
+    needs: [spec, format, build]
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/release-gate.sh
+
+  release-build:
+    name: build ${{ matrix.target }}
+    needs: gate
+    if: needs.gate.outputs.release == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: darwin-arm64
+            os: macos-latest
+          - target: darwin-x86_64
+            os: macos-15-intel
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+          - target: linux-x86_64
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Crystal (macOS)
+        if: startsWith(matrix.target, 'darwin-')
+        run: brew install crystal
+
+      - name: Build (macOS)
+        if: startsWith(matrix.target, 'darwin-')
+        run: .github/scripts/build-macos.sh
+
+      - name: Build (Linux, static)
+        if: startsWith(matrix.target, 'linux-')
+        run: .github/scripts/build-linux-static.sh
+
+      - name: Package
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: .github/scripts/package.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tap-to-latest-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: github release
+    needs: [gate, release-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: tap-to-latest-*
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/create-release.sh

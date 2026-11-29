@@ -3,3 +3,6 @@
 /bin/
 /.shards/
 *.dwarf
+
+*.swp
+/.claude/settings.local.json
