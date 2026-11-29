@@ -1,0 +1,16 @@
+name: tap-to-latest
+version: 0.1.1
+description: |
+  Generates a Homebrew formula from the latest GitHub release of a repo,
+  verifying every asset against the release's SHA256 checksums file.
+
+authors:
+  - Lasse Brandt Thomsen <lasse@bitmand.dk>
+
+targets:
+  tap-to-latest:
+    main: src/tap-to-latest.cr
+
+crystal: '>= 1.22.3'
+
+license: MIT
