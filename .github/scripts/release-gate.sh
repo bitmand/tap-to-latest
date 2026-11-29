@@ -30,7 +30,9 @@ if ! printf '%s\n' "$changed" | grep -qx 'shard.yml'; then
   exit 0
 fi
 
-if gh release view "v$version" >/dev/null 2>&1; then
+# A draft counts as not released: it means an earlier run failed to publish, and
+# create-release.sh replaces it. Only a published release stops this one.
+if [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null || true)" = "false" ]; then
   echo "release v$version already exists — skipping release"
   echo "release=false" >> "$GITHUB_OUTPUT"
   exit 0
