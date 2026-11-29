@@ -16,12 +16,14 @@ Assets are never written to disk — they are hashed while streaming.
 ```sh
 cd homebrew-tap/Formula/
 tap-to-latest claude-statusline     # creates/updates ./claude-statusline.rb
+tap-to-latest claude-statusline.rb  # same — tab-complete an existing formula
 ```
 
 ```
 tap-to-latest [options] <repo>
 
-  <repo>  repository name (e.g. claude-statusline), owner/repo, or a GitHub URL
+  <repo>  repository name (e.g. claude-statusline or claude-statusline.rb),
+          owner/repo, or a GitHub URL
 
   -o, --owner OWNER   GitHub owner (default: $TAP_TO_LATEST_OWNER or bitmand)
   -t, --tag TAG       Use this release tag instead of the latest release

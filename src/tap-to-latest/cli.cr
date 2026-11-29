@@ -43,7 +43,8 @@ module TapToLatest
 
           Usage: tap-to-latest [options] <repo>
 
-            <repo>  repository name (e.g. claude-statusline) or owner/repo
+            <repo>  repository name (e.g. claude-statusline or claude-statusline.rb),
+                    owner/repo, or a GitHub URL
 
           Options:
           BANNER
@@ -147,6 +148,10 @@ module TapToLatest
     private def split_repo(options : Options) : {String, String}
       input = options.repo.strip.chomp('/')
       raise Error.new("missing <repo> argument (try --help)") if input.empty?
+
+      # A formula file names its repo, so tab-completing one inside a tap works:
+      # claude-statusline.rb -> claude-statusline.
+      input = input.sub(/\.rb\z/i, "")
 
       # Accept a full URL, owner/repo, or a bare name.
       input = input.sub(%r{\Ahttps?://(www\.)?github\.com/}, "").chomp(".git")
